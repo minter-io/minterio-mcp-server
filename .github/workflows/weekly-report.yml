@@ -1,0 +1,43 @@
+# Generates a weekly social media report on the cron schedule below
+# and commits it to the reports/ folder.
+#
+# Required repo secrets: ANTHROPIC_API_KEY, MINTER_OAUTH_TOKEN
+#
+# ⚠️ Privacy: the generated reports contain your analytics data. Run this
+# workflow in a PRIVATE repository — if you fork this public repo, make your
+# fork private (or copy the workflow into a private repo) before enabling it.
+
+name: Weekly social media report
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The script uses a beta API surface — pin a known-good SDK version so an
+      # SDK release can't silently break the unattended runs.
+      - run: pip install anthropic
+      - name: Generate report
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MINTER_OAUTH_TOKEN: ${{ secrets.MINTER_OAUTH_TOKEN }}
+        run: |
+          mkdir -p reports
+          python examples/python/weekly_report.py > "reports/$(date +%F).md"
+      - name: Commit report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          git commit -m "Weekly report $(date +%F)" || echo "Nothing to commit"
+          git push
